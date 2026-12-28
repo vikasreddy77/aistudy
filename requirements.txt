@@ -1,0 +1,61 @@
+# =============================================================================
+# AI Study Companion Portal - Python dependencies
+# =============================================================================
+# Tested with Python 3.11.  (Python 3.12+ also works; 3.14 is NOT recommended
+# because some ML wheels may not yet be published for it.)
+#
+#   python -m venv .venv
+#   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+#   pip install -r requirements.txt
+#
+# NOTE on PyTorch: sentence-transformers depends on torch.  On CPU-only hosts
+# install the lightweight CPU build first to avoid pulling multi-GB CUDA wheels:
+#
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#
+# =============================================================================
+
+# ---- Web framework / API ----
+fastapi==0.141.1
+uvicorn[standard]==0.44.0
+python-multipart==0.0.21
+pydantic==2.13.4
+pydantic-settings==2.14.2
+email-validator==2.3.0
+
+# ---- Database ----
+SQLAlchemy==2.0.51
+
+# ---- Auth / security ----
+bcrypt==5.0.0
+python-jose[cryptography]==3.5.0
+
+# ---- Configuration ----
+python-dotenv==1.2.2
+
+# ---- PDF processing + OCR ----
+PyMuPDF==1.27.2.3
+pytesseract==0.3.13
+pillow==12.3.0
+
+# ---- AI / embeddings / vector store ----
+groq==1.7.0
+sentence-transformers==5.6.0
+chromadb==1.5.9
+numpy==2.4.6
+httpx==0.28.1
+
+# ---- Testing ----
+pytest==9.1.1
+
+# -----------------------------------------------------------------------------
+# System prerequisites (install with your OS package manager):
+#   * Tesseract OCR          -> required for scanned / image-only PDFs
+#       Debian/Ubuntu: sudo apt-get install tesseract-ocr
+#       macOS (brew) : brew install tesseract
+#   * Poppler (optional)     -> not required; PyMuPDF handles rendering
+#
+# PyTorch is installed automatically as a dependency of sentence-transformers.
+# For a CPU-only install run:
+#   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+# -----------------------------------------------------------------------------
