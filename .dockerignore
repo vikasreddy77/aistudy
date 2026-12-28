@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.pytest_cache
+__pycache__
+*.py[cod]
+.env
+.env.*
+!.env.example
+database
+chroma_db
+uploads
+logs
+node_modules

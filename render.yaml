@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: ai-study-companion
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: DATABASE_URL
+        value: sqlite:////var/data/database/study_companion.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: CHROMA_DIR
+        value: /var/data/chroma_db
+      - key: OCR_ENABLED
+        value: true
+    disk:
+      name: study-data
+      mountPath: /var/data
+      sizeGB: 10
