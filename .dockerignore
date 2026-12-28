@@ -7,8 +7,8 @@ __pycache__
 .env
 .env.*
 !.env.example
-database
-chroma_db
-uploads
-logs
+/database
+/chroma_db
+/uploads
+/logs
 node_modules
