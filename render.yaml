@@ -2,7 +2,7 @@ services:
   - type: web
     name: ai-study-companion
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: GROQ_API_KEY
@@ -21,7 +21,3 @@ services:
         value: /var/data/chroma_db
       - key: OCR_ENABLED
         value: true
-    disk:
-      name: study-data
-      mountPath: /var/data
-      sizeGB: 10
