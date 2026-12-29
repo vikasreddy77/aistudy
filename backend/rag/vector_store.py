@@ -103,7 +103,7 @@ class VectorStore:
         document_id: int,
         chunks: list[dict[str, Any]],
         *,
-        batch_size: int = 128,
+        batch_size: int = 64,
     ) -> int:
         """Embed and store chunks.
 
