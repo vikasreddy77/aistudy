@@ -5,6 +5,7 @@ The model is loaded lazily on first use and cached for the process lifetime.
 from __future__ import annotations
 
 import threading
+import time
 
 import numpy as np
 
@@ -61,6 +62,10 @@ class EmbeddingModel:
         return self._model
 
     # ------------------------------------------------------------------ #
+    def warmup(self) -> None:
+        """Load the model before the first document-processing request."""
+        _ = self.model
+
     @property
     def dimension(self) -> int:
         model = self.model
@@ -79,15 +84,17 @@ class EmbeddingModel:
             texts = [texts]
         texts = [t if t and t.strip() else " " for t in texts]
         try:
+            started = time.perf_counter()
             vectors = self.model.encode(
                 texts,
-                batch_size=batch_size,
+                batch_size=min(max(batch_size, 1), 64),
                 normalize_embeddings=True,
                 convert_to_numpy=True,
                 show_progress_bar=False,
             )
         except Exception as exc:  # pragma: no cover
             raise EmbeddingError("Failed to compute embeddings", context={"error": str(exc)}) from exc
+        logger.info("Embedded %s text chunks in %.2fs", len(texts), time.perf_counter() - started)
         return np.asarray(vectors, dtype="float32")
 
 
