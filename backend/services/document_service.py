@@ -20,6 +20,10 @@ from backend.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+# Prevent duplicate in-process jobs for the same document (e.g. repeated taps).
+_processing_lock = threading.Lock()
+_processing_ids: set[int] = set()
+
 _PDF_MAGIC = b"%PDF"
 
 
@@ -103,7 +107,13 @@ def validate_and_save_upload(file: UploadFile, user_id: int, db: Session, *, doc
 # Processing (runs in a background thread with its own DB session)
 # --------------------------------------------------------------------------- #
 def start_processing(document_id: int) -> None:
-    thread = threading.Thread(target=_process_document, args=(document_id,), daemon=True)
+    """Start one processing task per document in this process."""
+    with _processing_lock:
+        if document_id in _processing_ids:
+            logger.info("Skipping duplicate processing request for document %s", document_id)
+            return
+        _processing_ids.add(document_id)
+    thread = threading.Thread(target=_process_document, args=(document_id,), daemon=True, name=f"pdf-{document_id}")
     thread.start()
 
 
@@ -220,6 +230,8 @@ def _process_document(document_id: int) -> None:
             db.rollback()
     finally:
         db.close()
+        with _processing_lock:
+            _processing_ids.discard(document_id)
 
 
 # --------------------------------------------------------------------------- #
