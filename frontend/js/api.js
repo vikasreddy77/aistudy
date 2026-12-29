@@ -108,7 +108,6 @@
     /* ---------------- auth ---------------- */
     register(payload) { return this.post('/api/auth/register', payload); },
     login(email, password) { return this.post('/api/auth/login', { email, password }); },
-    googleLogin(credential) { return this.post('/api/auth/google', { credential }); },
     me() { return this.get('/api/auth/me'); },
     updateMe(payload) { return this.patch('/api/auth/me', payload); },
 
