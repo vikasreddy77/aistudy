@@ -46,7 +46,6 @@
 
       try { this.system = await Api.systemStatus(); } catch (_) { this.system = null; }
       this.renderAiBadge();
-      this.setupGoogleSignIn();
 
       document.addEventListener('auth:expired', () => {
         this.showAuth();
@@ -99,7 +98,6 @@
         document.getElementById('auth-username-wrap').classList.toggle('hidden', mode !== 'register');
         document.getElementById('auth-fullname-wrap').classList.toggle('hidden', mode !== 'register');
         document.getElementById('auth-submit').textContent = mode === 'register' ? 'Create account' : 'Sign in';
-        document.getElementById('google-signin-wrap').classList.toggle('hidden', mode !== 'login');
         document.getElementById('auth-error').classList.add('hidden');
         const pw = document.querySelector('#auth-form [name=password]');
         pw.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
@@ -134,51 +132,6 @@
           submit.textContent = original;
         }
       };
-    },
-
-    setupGoogleSignIn() {
-      const wrap = document.getElementById('google-signin-wrap');
-      const button = document.getElementById('google-signin-button');
-      const clientId = this.system && this.system.google_client_id;
-      if (!wrap || !button) return;
-      if (!clientId) {
-        wrap.classList.remove('hidden');
-        button.innerHTML = '<p class="text-center text-xs text-slate-500">Google sign-in is not configured yet.</p>';
-        return;
-      }
-      const render = () => {
-        if (!window.google || !window.google.accounts || !window.google.accounts.id) return false;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response) => {
-            const errorEl = document.getElementById('auth-error');
-            const submit = document.getElementById('auth-submit');
-            try {
-              errorEl.classList.add('hidden');
-              submit.disabled = true;
-              const result = await Api.googleLogin(response.credential);
-              Api.saveSession(result.access_token, result.user);
-              UI.toast('Google sign-in successful.', 'success');
-              this.enterApp();
-            } catch (err) {
-              errorEl.textContent = err.message || 'Google sign-in failed.';
-              errorEl.classList.remove('hidden');
-            } finally {
-              submit.disabled = false;
-            }
-          },
-        });
-        button.innerHTML = '';
-        window.google.accounts.id.renderButton(button, { theme: 'outline', size: 'large', width: 320, text: 'continue_with' });
-        wrap.classList.remove('hidden');
-        return true;
-      };
-      if (render()) return;
-      let attempts = 0;
-      const timer = window.setInterval(() => {
-        attempts += 1;
-        if (render() || attempts >= 20) window.clearInterval(timer);
-      }, 250);
     },
 
     showAuth() {
