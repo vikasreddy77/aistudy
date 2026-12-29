@@ -98,6 +98,7 @@ def create_app() -> FastAPI:
             "max_upload_mb": settings.max_upload_mb,
             "allowed_extensions": list(settings.allowed_extensions),
             "ocr_enabled": settings.ocr_enabled,
+            "google_client_id": settings.google_client_id,
         }
 
     app.include_router(api_router)
