@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     secret_key: str = Field(default="change-me-in-production-please-set-a-strong-secret")
     algorithm: str = "HS256"
+    google_client_id: str | None = None
     access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
 
     # ------------------------------------------------------------------ #
