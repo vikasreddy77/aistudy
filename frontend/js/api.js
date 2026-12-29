@@ -19,7 +19,7 @@
   }
 
   const Api = {
-    base: '',
+    base: 'https://ai-study-companion-f1rb.onrender.com',
     token: null,
     user: null,
 
@@ -127,7 +127,7 @@
         form.append('file', file);
         form.append('doc_kind', docKind);
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/documents');
+        xhr.open('POST', `${this.base}/api/documents`);
         if (this.token) xhr.setRequestHeader('Authorization', `Bearer ${this.token}`);
         if (onProgress) {
           xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
