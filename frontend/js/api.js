@@ -150,6 +150,14 @@
 
     /* ---------------- chat ---------------- */
     ask(payload) { return this.post('/api/chat/ask', payload); },
+    askWithAttachments(question, documentIds, sessionId, files) {
+      const form = new FormData();
+      form.append('question', question || '');
+      (documentIds || []).forEach((id) => form.append('document_ids', String(id)));
+      if (sessionId) form.append('session_id', String(sessionId));
+      files.forEach((file) => form.append('files', file));
+      return this.upload('/api/chat/ask-with-attachments', form);
+    },
     chatSessions() { return this.get('/api/chat/sessions'); },
     chatSession(id) { return this.get(`/api/chat/sessions/${id}`); },
     deleteChatSession(id) { return this.del(`/api/chat/sessions/${id}`); },
