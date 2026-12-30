@@ -117,6 +117,7 @@
     /* ---------------- documents ---------------- */
     listDocuments(query) { return this.get('/api/documents', query); },
     getDocument(id, includePages = true) { return this.get(`/api/documents/${id}`, { include_pages: includePages }); },
+    summarizeDocument(id) { return this.post(`/api/documents/${id}/summary`, {}); },
     documentStatus(id) { return this.get(`/api/documents/${id}/status`); },
     updateDocument(id, body) { return this.patch(`/api/documents/${id}`, body); },
     reprocessDocument(id) { return this.post(`/api/documents/${id}/reprocess`); },
