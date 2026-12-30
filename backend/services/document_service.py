@@ -106,6 +106,50 @@ def validate_and_save_upload(file: UploadFile, user_id: int, db: Session, *, doc
 # --------------------------------------------------------------------------- #
 # Processing (runs in a background thread with its own DB session)
 # --------------------------------------------------------------------------- #
+def recover_interrupted_documents() -> int:
+    """Resume uploads left pending/processing after an instance restart.
+
+    The PDF and document row are persisted before background work starts, so
+    a new instance can safely rerun extraction and upsert vectors.
+    """
+    db = SessionLocal()
+    ids: list[int] = []
+    try:
+        documents = (
+            db.query(Document)
+            .filter(Document.status.in_([DocumentStatus.PENDING, DocumentStatus.PROCESSING]))
+            .order_by(Document.created_at.asc())
+            .all()
+        )
+        for document in documents:
+            if not Path(document.file_path).is_file():
+                document.status = DocumentStatus.FAILED
+                document.stage = "failed"
+                document.error_message = (
+                    "The uploaded PDF is missing from server storage. Please upload it again."
+                )
+                document.is_fully_embedded = False
+                continue
+            document.status = DocumentStatus.PENDING
+            document.stage = "queued"
+            document.progress = 0
+            document.error_message = None
+            ids.append(document.id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Could not recover interrupted document jobs")
+        return 0
+    finally:
+        db.close()
+
+    for document_id in ids:
+        start_processing(document_id)
+    if ids:
+        logger.info("Resumed %s interrupted document job(s)", len(ids))
+    return len(ids)
+
+
 def start_processing(document_id: int) -> None:
     """Start one processing task per document in this process."""
     with _processing_lock:
