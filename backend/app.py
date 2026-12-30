@@ -36,6 +36,13 @@ async def lifespan(_: FastAPI):
     except Exception as exc:  # pragma: no cover - non-fatal at boot
         logger.error("Could not warm up the vector store: %s", exc)
 
+    # Resume persisted uploads interrupted by a previous instance restart.
+    try:
+        from backend.services.document_service import recover_interrupted_documents
+        recover_interrupted_documents()
+    except Exception:
+        logger.exception("Could not recover interrupted PDF processing jobs")
+
     logger.info("=" * 68)
     logger.info("%s is starting up", settings.app_name)
     logger.info("AI enabled : %s", settings.ai_enabled)
