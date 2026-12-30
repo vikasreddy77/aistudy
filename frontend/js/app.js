@@ -228,7 +228,19 @@
     async refreshDocuments() {
       try {
         this.documents = await Api.listDocuments();
-      } catch (_) { this.documents = []; }
+      } catch (err) {
+        console.error('Could not refresh documents:', err);
+        UI.toast(err.message || 'Could not load your documents.', 'error');
+        return this.documents || [];
+      }
+
+      // The chat view reads the shared document list when it renders. Refresh
+      // it after the first authenticated load (and after uploads) so newly
+      // available PDFs appear without navigating away and back.
+      if (this.currentRoute === 'chat') {
+        const view = document.getElementById('view');
+        if (view) this.route();
+      }
       return this.documents;
     },
 
