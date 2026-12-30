@@ -79,9 +79,25 @@
       document.getElementById('chat-summary').onclick = async () => {
         const ids = app.checkedValues(document.getElementById('chat-docs'), 'chat-doc');
         if (!ids.length) { UI.toast('Select at least one ready PDF in Documents to search.', 'warning'); return; }
-        const box = document.getElementById('chat-input');
-        box.value = 'Create a clear, well-structured summary of the selected PDF documents. Include the main topics, key points, important definitions, and a short conclusion.';
-        await this.send(app);
+        const button = document.getElementById('chat-summary');
+        button.disabled = true;
+        button.textContent = 'Summarising…';
+        try {
+          const summaries = [];
+          for (const id of ids) {
+            const result = await Api.summarizeDocument(id);
+            summaries.push(result);
+          }
+          const output = summaries.map(s => '**' + (s.title || 'Document summary') + '**\\n\\n' + s.summary).join('\\n\\n---\\n\\n');
+          if (document.getElementById('chat-scroll').querySelector('.text-center')) document.getElementById('chat-scroll').innerHTML = '';
+          this.appendMessage('assistant', output, [], false, false, true);
+          this.scrollDown();
+        } catch (err) {
+          UI.toast(err.message || 'Summary failed. Make sure the selected PDF is ready.', 'error', 6000);
+        } finally {
+          button.disabled = false;
+          button.textContent = 'Summary';
+        }
       };
       document.getElementById('chat-send').onclick = send;
       input.onkeydown = (e) => {
