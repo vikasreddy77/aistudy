@@ -1,101 +1,81 @@
-"""Sentence-Transformers embedding provider (MiniLM by default).
+"""Low-memory deterministic text embeddings.
 
-The model is loaded lazily on first use and cached for the process lifetime.
+This implementation intentionally avoids PyTorch / Transformers because the
+Render free instance has a 512 MiB memory limit. It uses signed feature hashing
+over words and character n-grams, producing stable 384-dimensional vectors
+without downloading or loading a neural model.
 """
 from __future__ import annotations
 
-import threading
+import hashlib
+import re
 import time
 
 import numpy as np
 
 from backend.config import settings
-from backend.utils.errors import AppError
 from backend.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+_TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 
-class EmbeddingError(AppError):
-    status_code = 500
-    code = "embedding_error"
+
+class EmbeddingError(RuntimeError):
+    pass
 
 
 class EmbeddingModel:
-    """Thin singleton wrapper around a sentence-transformers model."""
-
-    _instance: "EmbeddingModel | None" = None
-    _lock = threading.Lock()
+    """Small deterministic feature-hashing encoder compatible with Chroma."""
 
     def __init__(self, model_name: str | None = None) -> None:
-        self.model_name = model_name or settings.embedding_model
-        self._model = None
+        self.model_name = "feature-hashing-384"
+        self._dimension = int(settings.embedding_dim or 384)
 
-    # ------------------------------------------------------------------ #
     @classmethod
     def instance(cls) -> "EmbeddingModel":
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = cls()
-        return cls._instance
+        if not hasattr(cls, "_singleton"):
+            cls._singleton = cls()
+        return cls._singleton
 
-    # ------------------------------------------------------------------ #
     @property
     def model(self):
-        if self._model is None:
-            with self._lock:
-                if self._model is None:
-                    try:
-                        from sentence_transformers import SentenceTransformer
+        return self
 
-                        logger.info("Loading embedding model '%s' ...", self.model_name)
-                        self._model = SentenceTransformer(self.model_name)
-                        logger.info("Embedding model loaded.")
-                    except Exception as exc:  # pragma: no cover - env dependent
-                        raise EmbeddingError(
-                            "Failed to load the embedding model. Make sure "
-                            "sentence-transformers is installed and the model "
-                            f"'{self.model_name}' is downloadable.",
-                            context={"error": str(exc)},
-                        ) from exc
-        return self._model
-
-    # ------------------------------------------------------------------ #
     def warmup(self) -> None:
-        """Load the model before the first document-processing request."""
-        _ = self.model
+        return None
 
     @property
     def dimension(self) -> int:
-        model = self.model
-        for attr in ("get_embedding_dimension", "get_sentence_embedding_dimension"):
-            getter = getattr(model, attr, None)
-            if callable(getter):
-                try:
-                    return int(getter())
-                except Exception:  # pragma: no cover
-                    continue
-        return settings.embedding_dim
+        return self._dimension
 
-    def encode(self, texts: list[str] | str, *, batch_size: int = 32) -> np.ndarray:
-        """Return L2-normalised embeddings for the given text(s)."""
+    def _encode_one(self, text: str) -> np.ndarray:
+        vector = np.zeros(self._dimension, dtype="float32")
+        lowered = (text or "").lower()
+        words = _TOKEN_RE.findall(lowered)
+        features = list(words)
+        # Character n-grams help match related word forms without a model.
+        compact = " ".join(words)
+        for token in words:
+            padded = f"^{token}$"
+            features.extend(padded[i:i+n] for n in (3, 4, 5) for i in range(max(0, len(padded)-n+1)))
+        for feature in features:
+            digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
+            number = int.from_bytes(digest, "little")
+            index = number % self._dimension
+            vector[index] += 1.0 if (number >> 8) & 1 else -1.0
+        norm = float(np.linalg.norm(vector))
+        if norm:
+            vector /= norm
+        return vector
+
+    def encode(self, texts: list[str] | str, *, batch_size: int = 8) -> np.ndarray:
         if isinstance(texts, str):
             texts = [texts]
-        texts = [t if t and t.strip() else " " for t in texts]
-        try:
-            started = time.perf_counter()
-            vectors = self.model.encode(
-                texts,
-                batch_size=min(max(batch_size, 1), 64),
-                normalize_embeddings=True,
-                convert_to_numpy=True,
-                show_progress_bar=False,
-            )
-        except Exception as exc:  # pragma: no cover
-            raise EmbeddingError("Failed to compute embeddings", context={"error": str(exc)}) from exc
-        logger.info("Embedded %s text chunks in %.2fs", len(texts), time.perf_counter() - started)
-        return np.asarray(vectors, dtype="float32")
+        started = time.perf_counter()
+        vectors = np.vstack([self._encode_one(t) for t in texts]) if texts else np.empty((0, self._dimension), dtype="float32")
+        logger.info("Created %s lightweight embeddings in %.3fs", len(texts), time.perf_counter() - started)
+        return vectors
 
 
 def get_embedder() -> EmbeddingModel:
