@@ -170,28 +170,25 @@
       let question = input.value.trim();
       const attachments = this._attachments || [];
       if (!question && !attachments.length) return;
-      if (attachments.length) {
-        const names = attachments.map(f => f.name).join(', ');
-        question = (question ? question + "\n\n" : "") + "I attached these files to this chat: " + names + ". Please tell me what you can infer from the filenames. (The files are not added to My Documents.)";
-        UI.toast('Attachment names added. File contents are not yet sent to the AI.', 'warning', 6000);
-        this._attachments = [];
-        document.getElementById('chat-attachment').value = '';
-        document.getElementById('chat-attach').title = 'Attach image or document';
-      }
       const docIds = app.checkedValues(document.getElementById('chat-docs'), 'chat-doc');
 
       input.value = '';
       input.style.height = 'auto';
       const scroll = document.getElementById('chat-scroll');
       if (scroll.querySelector('.text-center')) scroll.innerHTML = '';
-      this.appendMessage('user', question);
+      this.appendMessage('user', question + (attachments.length ? '\n\nAttachments: ' + attachments.map(f => f.name).join(', ') : ''));
       const pending = this.appendMessage('assistant', '', [], true, true);
       this.scrollDown();
 
       const sendBtn = document.getElementById('chat-send');
       sendBtn.disabled = true;
       try {
-        const res = await Api.ask({ question, document_ids: docIds, session_id: this._session });
+        const res = attachments.length
+          ? await Api.askWithAttachments(question, docIds, this._session, attachments)
+          : await Api.ask({ question, document_ids: docIds, session_id: this._session });
+        this._attachments = [];
+        document.getElementById('chat-attachment').value = '';
+        document.getElementById('chat-attach').title = 'Attach image or document';
         this._session = res.session_id;
         pending.remove();
         this.appendMessage('assistant', res.answer, res.citations, res.found_in_document, false, docIds.length > 0);
