@@ -14,6 +14,9 @@ from backend.schemas.document import (
     MessageResponse,
 )
 from backend.services import document_service
+from backend.rag.retriever import get_document_digest
+from backend.ai.ai_service import generate_document_summary
+from backend.utils.errors import ValidationError
 from backend.utils.security import get_current_user
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -30,6 +33,27 @@ def upload_document(
     document = document_service.validate_and_save_upload(file, current.id, db, doc_kind=doc_kind)
     document_service.start_processing(document.id)
     return DocumentOut.model_validate(document)
+
+
+@router.post("/{document_id}/summary")
+def summarize_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Generate an on-demand summary from a ready, user-owned document."""
+    document = document_service.get_document(db, document_id, current.id)
+    if document.status != "ready":
+        raise ValidationError(
+            f"Document is not ready yet (status: {document.status}, stage: {document.stage})."
+        )
+    digest = get_document_digest(db, [document_id], max_chars=12000, strategy="spread")
+    if not digest.strip():
+        raise ValidationError("No extracted text is available for this document.")
+    result = generate_document_summary(digest)
+    if not result.get("summary"):
+        raise ValidationError("The AI returned an empty summary. Please try again.")
+    return result
 
 
 @router.get("", response_model=list[DocumentOut])
