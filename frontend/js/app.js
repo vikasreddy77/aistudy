@@ -238,8 +238,12 @@
       // it after the first authenticated load (and after uploads) so newly
       // available PDFs appear without navigating away and back.
       if (this.currentRoute === 'chat') {
-        const view = document.getElementById('view');
-        if (view) this.route();
+        const sourceList = document.getElementById('chat-docs');
+        if (sourceList) {
+          const selected = this.checkedValues(sourceList, 'chat-doc');
+          const ready = this.readyDocuments();
+          sourceList.innerHTML = this.documentCheckboxes(ready, 'chat-doc', selected.filter(id => ready.some(d => d.id === id)));
+        }
       }
       return this.documents;
     },
